@@ -3,14 +3,18 @@
 // Konfiguration (Proxy, Sonderfälle, Promos) steht in config.js
 
 let v_resData = [];        // Zusammengeführte Spiele (nur Grundspiele bzw. Erweiterungen ohne Grundspiel)
+let v_collection = [];     // Sammlung des aktuellen Benutzers (roh, aus /collection)
 let v_sort = "bggrating";  // Sortierung, initial nach BGG-Bewertung
-let v_savedAt = null;      // Zeitpunkt der angezeigten Daten
+let v_savedAt = null;      // Zeitpunkt der angezeigten Sammlung
 let v_currentUser = null;  // aktuell geladener Benutzer
 let v_loadId = 0;          // Zähler, um Antworten veralteter Ladevorgänge zu verwerfen
 
-const THING_BATCH_SIZE = 20;  // BGG erlaubt max. 20 IDs pro /thing-Anfrage
-const BATCH_PAUSE_MS = 500;   // kleine Pause zwischen Anfragen, um BGG zu schonen
-const CACHE_VERSION = 1;      // erhöhen, wenn sich das Format der gespeicherten Daten ändert
+const THING_BATCH_SIZE = 20;       // BGG erlaubt max. 20 IDs pro /thing-Anfrage
+const BATCH_PAUSE_MS = 500;        // kleine Pause zwischen Anfragen, um BGG zu schonen
+const CACHE_VERSION = 2;           // erhöhen, wenn sich das Format der gespeicherten Sammlung ändert
+const THING_CACHE_VERSION = 1;     // dito für die Spieldetails
+const THING_MAX_AGE_DAYS = 60;     // ab diesem Alter werden Spieldetails erneuert ...
+const THING_REFRESH_PER_LOAD = 40; // ... aber höchstens so viele pro Ladevorgang (verteilt die Last)
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -72,32 +76,22 @@ async function fetchBggXml(endpoint, params, onWaiting) {
   throw new Error("BGG API antwortet nicht (zu viele Wiederholungen). Bitte später erneut versuchen.");
 }
 
-// Lädt Sammlung + Detaildaten (Spielerempfehlungen, Grundspiel-Verknüpfung) frisch von BGG
-async function fetchAllData(username) {
-  const waitingText = status =>
-    status === 202 ? "BGG bereitet die Daten vor – bitte warten..."
+function waitingText(status) {
+  return status === 202 ? "BGG bereitet die Daten vor – bitte warten..."
     : status === 429 ? "BGG drosselt die Anfragen – kurze Pause..."
     : "BGG antwortet gerade nicht – neuer Versuch...";
+}
 
-  setStatus("Lade Sammlung...");
-  const collectionXml = await fetchBggXml(
-    "collection",
-    { username, own: 1, stats: 1 },
-    status => setStatus(waitingText(status))
-  );
-  const collection = parseCollection(collectionXml);
+// Sammlung des Benutzers (1 Anfrage)
+async function fetchCollection(username) {
+  const xml = await fetchBggXml("collection", { username, own: 1, stats: 1 }, status => setStatus(waitingText(status)));
+  return parseCollection(xml);
+}
 
-  const ids = [...new Set(collection.map(c => c.id))];
-  const things = [];
-  for (let i = 0; i < ids.length; i += THING_BATCH_SIZE) {
-    if (i > 0) await sleep(BATCH_PAUSE_MS);
-    setStatus(`Lade Spieldetails... (${Math.min(i + THING_BATCH_SIZE, ids.length)} / ${ids.length})`);
-    const batch = ids.slice(i, i + THING_BATCH_SIZE).join(",");
-    const thingXml = await fetchBggXml("thing", { id: batch }, status => setStatus(waitingText(status)));
-    things.push(...parseThings(thingXml));
-  }
-
-  return { version: CACHE_VERSION, savedAt: Date.now(), collection, things };
+// Detaildaten (Spielerempfehlungen, Grundspiel-Verknüpfung) für max. 20 IDs
+async function fetchThings(ids) {
+  const xml = await fetchBggXml("thing", { id: ids.join(",") }, status => setStatus(waitingText(status)));
+  return parseThings(xml);
 }
 
 // ============================================================
@@ -199,8 +193,9 @@ function findOwnedBaseGame(game, games, visited = new Set()) {
   return null;
 }
 
-function buildGameList({ collection, things }) {
-  const thingMap = new Map(things.map(t => [t.id, t]));
+// collection: Einträge aus /collection; things: Objekt { id: Detaildaten } aus dem Detail-Cache.
+// Spiele ohne Detaildaten (noch nicht geladen) werden vorerst wie Grundspiele angezeigt.
+function buildGameList(collection, things) {
   const games = new Map();
 
   // Sammlung + Detaildaten zusammenführen, doppelte Exemplare als "copies"
@@ -209,7 +204,7 @@ function buildGameList({ collection, things }) {
       games.get(entry.id).copies.push(entry);
       continue;
     }
-    const thing = thingMap.get(entry.id);
+    const thing = things[entry.id];
     const game = {
       ...entry,
       type: thing?.type ?? "boardgame",
@@ -259,25 +254,81 @@ function buildGameList({ collection, things }) {
 // Lokaler Cache (localStorage)
 // ============================================================
 
-function cacheKey(username) {
+// Zwei getrennte Speicher:
+// - Sammlung pro Benutzer ("bgc_collection_<name>"): ändert sich öfter, wird nach cacheMaxAgeHours neu geholt
+// - Spieldetails pro Spiel-ID ("bgc_things"): ändern sich praktisch nie, gelten für alle Benutzer,
+//   werden nur für neue Spiele geladen und nach THING_MAX_AGE_DAYS schrittweise erneuert
+
+const THING_CACHE_KEY = "bgc_things";
+
+function collectionCacheKey(username) {
   return "bgc_collection_" + username.toLowerCase();
 }
 
-function readCache(username) {
+function readJson(key) {
   try {
-    const data = JSON.parse(localStorage.getItem(cacheKey(username)));
-    return data && data.version === CACHE_VERSION ? data : null;
+    return JSON.parse(localStorage.getItem(key));
   } catch {
     return null;
   }
 }
 
-function writeCache(username, data) {
+function writeJson(key, data) {
   try {
-    localStorage.setItem(cacheKey(username), JSON.stringify(data));
+    localStorage.setItem(key, JSON.stringify(data));
   } catch (err) {
-    console.warn("Sammlung konnte nicht lokal gespeichert werden:", err);
+    console.warn(`"${key}" konnte nicht lokal gespeichert werden:`, err);
   }
+}
+
+function readCollectionCache(username) {
+  const data = readJson(collectionCacheKey(username));
+  return data && data.version === CACHE_VERSION ? data : null;
+}
+
+function writeCollectionCache(username, collection, savedAt) {
+  writeJson(collectionCacheKey(username), { version: CACHE_VERSION, savedAt, collection });
+}
+
+// Detail-Cache einmal beim Start laden: { id: { type, baseGameIds, bestWith, recWith, fetchedAt } }
+const v_thingCache = (() => {
+  const data = readJson(THING_CACHE_KEY);
+  return data && data.version === THING_CACHE_VERSION ? data.items : {};
+})();
+
+function saveThingCache() {
+  writeJson(THING_CACHE_KEY, { version: THING_CACHE_VERSION, items: v_thingCache });
+}
+
+// Alte Speicherstände (Version 1: Sammlung + Details zusammen) übernehmen,
+// damit nach dem Update nicht alle Details neu geladen werden müssen
+(function migrateOldCaches() {
+  let changed = false;
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith("bgc_collection_")) continue;
+    const data = readJson(key);
+    if (!data || data.version !== 1) continue;
+    for (const t of data.things || []) {
+      if (!v_thingCache[t.id]) {
+        v_thingCache[t.id] = { ...t, fetchedAt: data.savedAt };
+        changed = true;
+      }
+    }
+    writeJson(key, { version: CACHE_VERSION, savedAt: data.savedAt, collection: data.collection });
+  }
+  if (changed) saveThingCache();
+})();
+
+// Welche Spieldetails müssen geladen werden? Alle fehlenden + die ältesten abgelaufenen (begrenzt)
+function thingIdsToFetch(collection) {
+  const ids = [...new Set(collection.map(c => c.id))];
+  const maxAge = THING_MAX_AGE_DAYS * 86400000;
+  const missing = ids.filter(id => !v_thingCache[id]);
+  const stale = ids
+    .filter(id => v_thingCache[id] && Date.now() - v_thingCache[id].fetchedAt > maxAge)
+    .sort((a, b) => v_thingCache[a].fetchedAt - v_thingCache[b].fetchedAt)
+    .slice(0, THING_REFRESH_PER_LOAD);
+  return [...missing, ...stale];
 }
 
 // ============================================================
@@ -288,10 +339,39 @@ function setStatus(text) {
   document.getElementById("status").textContent = text;
 }
 
-function showData(data) {
-  v_resData = buildGameList(data);
-  v_savedAt = data.savedAt;
+function refreshView() {
+  v_resData = buildGameList(v_collection, v_thingCache);
   renderList();
+}
+
+// Lädt fehlende/abgelaufene Spieldetails in 20er-Paketen; nach jedem Paket wird gespeichert und neu angezeigt
+async function updateThings(loadId) {
+  const ids = thingIdsToFetch(v_collection);
+  const missingCount = ids.filter(id => !v_thingCache[id]).length;
+
+  for (let i = 0; i < ids.length; i += THING_BATCH_SIZE) {
+    if (i > 0) await sleep(BATCH_PAUSE_MS);
+    if (loadId !== v_loadId) return;
+
+    const done = Math.min(i + THING_BATCH_SIZE, ids.length);
+    setStatus(missingCount > 0
+      ? `Lade Spieldetails... (${done} / ${ids.length})`
+      : `Aktualisiere Spieldetails im Hintergrund... (${done} / ${ids.length})`);
+
+    const batch = ids.slice(i, i + THING_BATCH_SIZE);
+    const things = await fetchThings(batch);
+    const now = Date.now();
+    for (const t of things) v_thingCache[t.id] = { ...t, fetchedAt: now };
+    // Von BGG nicht gelieferte IDs (z.B. gelöscht) merken, damit sie nicht bei jedem Start erneut angefragt werden
+    for (const id of batch) {
+      if (!things.some(t => t.id === id)) {
+        v_thingCache[id] = { baseGameIds: [], bestWith: [], recWith: [], fetchedAt: now };
+      }
+    }
+    saveThingCache();
+    if (loadId !== v_loadId) return;
+    refreshView();
+  }
 }
 
 async function loadCollection({ force = false } = {}) {
@@ -307,34 +387,35 @@ async function loadCollection({ force = false } = {}) {
   localStorage.setItem("bgc_username", username);
   const loadId = ++v_loadId;
 
-  const cached = readCache(username);
-  if (cached) {
-    showData(cached);
-    const ageHours = (Date.now() - cached.savedAt) / 3600000;
-    if (!force && ageHours < CONFIG.cacheMaxAgeHours) {
-      setStatus("");
-      return;
-    }
-  } else {
-    v_resData = [];
-    v_savedAt = null;
-    renderList();
-  }
+  // 1. Gespeicherte Sammlung sofort anzeigen
+  const cached = readCollectionCache(username);
+  v_collection = cached?.collection ?? [];
+  v_savedAt = cached?.savedAt ?? null;
+  refreshView();
+
+  const ageHours = cached ? (Date.now() - cached.savedAt) / 3600000 : Infinity;
+  const collectionIsFresh = !force && ageHours < CONFIG.cacheMaxAgeHours;
 
   try {
-    const data = await fetchAllData(username);
-    if (loadId !== v_loadId) return; // inzwischen wurde ein anderer Benutzer geladen
-    if (data.collection.length === 0) {
-      setStatus("Keine Spiele in dieser Sammlung gefunden.");
-    } else {
-      setStatus("");
+    // 2. Sammlung bei Bedarf neu holen und sofort anzeigen (Details folgen)
+    if (!collectionIsFresh) {
+      setStatus("Lade Sammlung...");
+      const collection = await fetchCollection(username);
+      if (loadId !== v_loadId) return; // inzwischen wurde ein anderer Benutzer geladen
+      v_collection = collection;
+      v_savedAt = Date.now();
+      writeCollectionCache(username, v_collection, v_savedAt);
+      refreshView();
     }
-    writeCache(username, data);
-    showData(data);
+
+    // 3. Nur fehlende bzw. abgelaufene Spieldetails nachladen
+    await updateThings(loadId);
+    if (loadId !== v_loadId) return;
+    setStatus(v_collection.length === 0 ? "Keine Spiele in dieser Sammlung gefunden." : "");
   } catch (err) {
     if (loadId !== v_loadId) return;
     console.error(err);
-    setStatus("Fehler: " + err.message + (cached ? " – es werden die gespeicherten Daten angezeigt." : ""));
+    setStatus("Fehler: " + err.message + (v_collection.length ? " – es werden die gespeicherten Daten angezeigt." : ""));
     if (!cached) v_currentUser = null; // erneuten Versuch per Enter erlauben
   }
 }
@@ -439,8 +520,17 @@ function renderList() {
   const timeMinFilter = parseInt(document.getElementById("timeMinFilter").value, 10);
   const timeMaxFilter = parseInt(document.getElementById("timeMaxFilter").value, 10);
   const rankCategory = document.getElementById("rankCategory").value;
+  const searchText = document.getElementById("search").value.trim();
+  const query = normalizeText(searchText);
 
   let filtered = [...v_resData];
+
+  // Suche nach Namen (auch in Erweiterungen, Promos und weiteren Exemplaren)
+  if (query) {
+    filtered = filtered.filter(g =>
+      [g, ...g.copies, ...g.expansions, ...g.promos].some(x => normalizeText(x.name).includes(query))
+    );
+  }
 
   // Filter nach Spielerzahl
   if (!isNaN(playerFilter)) {
@@ -489,16 +579,34 @@ function renderList() {
   // Zusammenfassung
   const categoryLabel = document.getElementById("rankCategory").selectedOptions[0]?.textContent || rankCategory;
   const parts = [`Gefundene Spiele: ${filtered.length}`, `Kategorie: ${categoryLabel}`];
+  if (searchText) parts.push(`Suche: „${searchText}“`);
   if (!isNaN(playerFilter)) parts.push(`Spieler: ${playerFilter}`);
   if (v_savedAt) parts.push(`Stand: ${new Date(v_savedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}`);
   document.getElementById("summary").textContent = v_savedAt ? parts.join(" · ") : "";
+
+  // Punkt am Filter-Icon, solange ein Filter gesetzt ist
+  const filterActive = !isNaN(playerFilter) || !isNaN(timeMinFilter) || !isNaN(timeMaxFilter) || rankCategory !== "boardgame";
+  document.getElementById("filterToggle").classList.toggle("active", filterActive);
 }
 
-// Sortierwert setzen und neu rendern
-function setSort(value) {
-  document.getElementById("sortOverlay").classList.add("hidden");
-  v_sort = value;
+// Für die Suche: Groß-/Kleinschreibung und Akzente ignorieren ("Pandémie" findet auch "pandemie")
+function normalizeText(text) {
+  return (text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function resetFilters() {
+  ["playerFilter", "timeMinFilter", "timeMaxFilter"].forEach(id => document.getElementById(id).value = "");
+  document.querySelector('input[name="playerMode"][value="möglich"]').checked = true;
+  document.getElementById("rankCategory").value = "boardgame";
   renderList();
+}
+
+function openOverlay(id) {
+  document.getElementById(id).classList.remove("hidden");
+}
+
+function closeOverlay(id) {
+  document.getElementById(id).classList.add("hidden");
 }
 
 // ============================================================
@@ -511,6 +619,10 @@ window.addEventListener("load", () => {
   // Benutzername: ?user=... > zuletzt verwendet > Standard aus config.js
   const urlUser = new URLSearchParams(location.search).get("user");
   usernameInput.value = urlUser || localStorage.getItem("bgc_username") || CONFIG.defaultUsername || "";
+
+  // Browser stellen Formularwerte beim Neuladen teils wieder her -> Zustand daran angleichen
+  v_sort = document.querySelector('input[name="sort"]:checked')?.value || v_sort;
+  document.getElementById("searchClear").classList.toggle("hidden", !document.getElementById("search").value);
 
   if (usernameInput.value.trim()) loadCollection();
 
@@ -534,27 +646,46 @@ document.getElementById("games").addEventListener("click", event => {
 // Daten neu von BGG laden
 document.getElementById("refreshToggle").addEventListener("click", () => loadCollection({ force: true }));
 
-// Overlay schließen mit Escape
+// Suche: live filtern, "x" zum Leeren
+const searchInput = document.getElementById("search");
+const searchClear = document.getElementById("searchClear");
+searchInput.addEventListener("input", () => {
+  searchClear.classList.toggle("hidden", !searchInput.value);
+  renderList();
+});
+searchClear.addEventListener("click", () => {
+  searchInput.value = "";
+  searchClear.classList.add("hidden");
+  renderList();
+  searchInput.focus();
+});
+
+// Escape: offene Pop-ups schließen, sonst die Suche leeren
 window.addEventListener("keydown", e => {
-  if (e.key === "Escape") {
-    document.querySelectorAll(".overlay").forEach(o => o.classList.add("hidden"));
+  if (e.key !== "Escape") return;
+  const open = document.querySelectorAll(".overlay:not(.hidden)");
+  if (open.length) {
+    open.forEach(o => o.classList.add("hidden"));
+  } else if (document.activeElement === searchInput && searchInput.value) {
+    searchClear.click();
   }
 });
 
 // Filter Overlay
-document.getElementById("filterToggle").addEventListener("click", () => {
-  document.getElementById("filterOverlay").classList.remove("hidden");
-});
-document.getElementById("filterClose").addEventListener("click", () => {
-  document.getElementById("filterOverlay").classList.add("hidden");
-});
+document.getElementById("filterToggle").addEventListener("click", () => openOverlay("filterOverlay"));
+document.getElementById("filterClose").addEventListener("click", () => closeOverlay("filterOverlay"));
+document.getElementById("filterDone").addEventListener("click", () => closeOverlay("filterOverlay"));
+document.getElementById("filterReset").addEventListener("click", resetFilters);
 
-// Sort Overlay
-document.getElementById("sortToggle").addEventListener("click", () => {
-  document.getElementById("sortOverlay").classList.remove("hidden");
-});
-document.getElementById("sortClose").addEventListener("click", () => {
-  document.getElementById("sortOverlay").classList.add("hidden");
+// Sort Overlay: Auswahl gilt sofort, Pop-up schließt kurz danach
+document.getElementById("sortToggle").addEventListener("click", () => openOverlay("sortOverlay"));
+document.getElementById("sortClose").addEventListener("click", () => closeOverlay("sortOverlay"));
+document.querySelectorAll('input[name="sort"]').forEach(radio => {
+  radio.addEventListener("change", () => {
+    v_sort = radio.value;
+    renderList();
+    setTimeout(() => closeOverlay("sortOverlay"), 150);
+  });
 });
 
 // Schließen beim Klick außerhalb

@@ -5,7 +5,7 @@
   <title>Board Game Companion</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0077cc">
+  <meta name="theme-color" content="#556b2f">
 </head>
 <body>  
 
@@ -19,51 +19,51 @@
         <i data-lucide="filter"></i>
       </button>
       <button id="sortToggle" title="Sortieren">
-        <i data-lucide="list-filter"></i>
+        <i data-lucide="arrow-up-down"></i>
       </button>
     </div>
   </header>
 
   <!-- Filter Overlay -->
   <div id="filterOverlay" class="overlay hidden">
-    <div class="overlay-content">
-      <button class="close" id="filterClose">
-        <i data-lucide="x"></i>
-      </button>
-      <h2>Filter</h2>
-      <div class="filter-option-list">
-        <div class="filter-input">
-          <label for="playerFilter">Spielerzahl:</label>
-          <input id="playerFilter" type="number" min="1" oninput="renderList()">
-        </div>  
-        <div class="filter-input">
-          <label>Modus:</label>
-          <div class="radio-group">
-            <label class="radio-option">
+    <div class="overlay-content" role="dialog" aria-modal="true" aria-labelledby="filterTitle">
+      <div class="overlay-header">
+        <h2 id="filterTitle">Filter</h2>
+        <button class="close" id="filterClose" title="Schließen"><i data-lucide="x"></i></button>
+      </div>
+
+      <div class="overlay-body">
+        <div class="field">
+          <label class="field-label" for="playerFilter">Spielerzahl</label>
+          <input id="playerFilter" class="text-input" type="number" min="1" inputmode="numeric" placeholder="beliebig" oninput="renderList()">
+          <div class="option-group segmented" role="radiogroup" aria-label="Spielerzahl-Modus">
+            <label class="option">
               <input type="radio" name="playerMode" value="möglich" checked onchange="renderList()">
-              Möglich
+              <span class="option-body">Möglich</span>
             </label>
-            <label class="radio-option">
+            <label class="option">
               <input type="radio" name="playerMode" value="empfohlen" onchange="renderList()">
-              Empfohlen
+              <span class="option-body">Empfohlen</span>
             </label>
-            <label class="radio-option">
+            <label class="option">
               <input type="radio" name="playerMode" value="ambesten" onchange="renderList()">
-              Am besten
+              <span class="option-body">Am besten</span>
             </label>
           </div>
         </div>
-        <div class="filter-input">
-          <label for="timeMinFilter">Spieldauer Min:</label>
-          <input id="timeMinFilter" type="number" min="1" oninput="renderList()">
-        </div>  
-        <div class="filter-input">
-          <label for="timeMaxFilter">Spieldauer Max:</label>
-          <input id="timeMaxFilter" type="number" min="1" oninput="renderList()">
-        </div>  
-        <div class="filter-input">
-          <label for="rankCategory">Kategorie:</label>
-          <select id="rankCategory" onchange="renderList()">
+
+        <div class="field">
+          <span class="field-label">Spieldauer (Minuten)</span>
+          <div class="range-inputs">
+            <input id="timeMinFilter" class="text-input" type="number" min="1" inputmode="numeric" placeholder="von" aria-label="Spieldauer von" oninput="renderList()">
+            <span class="range-sep">–</span>
+            <input id="timeMaxFilter" class="text-input" type="number" min="1" inputmode="numeric" placeholder="bis" aria-label="Spieldauer bis" oninput="renderList()">
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rankCategory">Kategorie</label>
+          <select id="rankCategory" class="text-input" onchange="renderList()">
             <option value="boardgame" selected>Alle Spiele</option>
             <option value="strategygames">Strategie</option>
             <option value="familygames">Familie</option>
@@ -73,35 +73,59 @@
             <option value="cgs">Customizable</option>
             <option value="abstracts">Abstrakt</option>
             <option value="wargames">Wargames</option>
-            </select>
+          </select>
         </div>
+      </div>
+
+      <div class="overlay-footer">
+        <button id="filterReset" class="btn btn-secondary">Zurücksetzen</button>
+        <button id="filterDone" class="btn btn-primary">Fertig</button>
       </div>
     </div>
   </div>
 
-
-  <!-- Sort Overlay  -->
+  <!-- Sort Overlay -->
   <div id="sortOverlay" class="overlay hidden">
-    <div class="overlay-content">
-      <button class="close" id="sortClose">
-        <i data-lucide="x"></i>
-      </button>
-      <h2>Sortieren nach</h2>
-      <div class="option-list">
-        <button onclick="setSort('name')">Alphabetisch</button>
-        <button onclick="setSort('bggrating')">BGG Bewertung</button>
-        <button onclick="setSort('rating')">Eigene Bewertung</button>
+    <div class="overlay-content" role="dialog" aria-modal="true" aria-labelledby="sortTitle">
+      <div class="overlay-header">
+        <h2 id="sortTitle">Sortieren</h2>
+        <button class="close" id="sortClose" title="Schließen"><i data-lucide="x"></i></button>
+      </div>
+
+      <div class="overlay-body">
+        <div class="option-group option-list" role="radiogroup" aria-label="Sortierung">
+          <label class="option">
+            <input type="radio" name="sort" value="bggrating" checked>
+            <span class="option-body">BGG Bewertung <span class="option-check"><i data-lucide="check"></i></span></span>
+          </label>
+          <label class="option">
+            <input type="radio" name="sort" value="rating">
+            <span class="option-body">Eigene Bewertung <span class="option-check"><i data-lucide="check"></i></span></span>
+          </label>
+          <label class="option">
+            <input type="radio" name="sort" value="name">
+            <span class="option-body">Alphabetisch <span class="option-check"><i data-lucide="check"></i></span></span>
+          </label>
+        </div>
       </div>
     </div>
   </div>
 
   <div class="bggInput">
     <div class="input-box">
-      <input id="username" type="text" placeholder="BGG Benutzername eingeben" autocomplete="username">
+      <input id="username" class="text-input" type="text" placeholder="BGG Benutzername eingeben" autocomplete="username">
     </div>
     <a href="https://boardgamegeek.com/" target="_blank" rel="noopener noreferrer" class="right">
       <img src="icons/powered_by_BGG_01_SM.png" alt="Powered by BGG" width="180" style="border-radius: 8px;">
     </a>
+  </div>
+
+  <div class="search-bar">
+    <div class="search-box">
+      <span class="search-icon"><i data-lucide="search"></i></span>
+      <input id="search" type="search" placeholder="Spiel suchen..." autocomplete="off" aria-label="Spiel suchen">
+      <button id="searchClear" class="search-clear hidden" title="Suche leeren"><i data-lucide="x"></i></button>
+    </div>
   </div>
 
   <div id="status"></div>

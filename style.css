@@ -1,25 +1,59 @@
-body {
-  font-family: Arial, sans-serif;
-  background: #f5f5f5;
+/* ============================================================
+   Design-Variablen: Farben, Rundungen, Schatten an einer Stelle
+   ============================================================ */
+:root {
+  --accent: #556b2f;          /* darkolivegreen, wie der Header */
+  --accent-dark: #435525;
+  --accent-soft: #eef2e6;
+  --accent-ring: rgba(85, 107, 47, 0.25);
+
+  --bg: #f5f5f2;
+  --surface: #ffffff;
+  --surface-muted: #f7f7f4;
+  --border: #dcdcd4;
+  --text: #222;
+  --text-muted: #666;
+  --warning: #e0952f;
+
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 18px;
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.08);
+  --shadow-dialog: 0 18px 50px rgba(0, 0, 0, 0.25);
 }
 
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  margin: 0;
+}
 
-/* Header-Leiste */
+input, button, select {
+  font: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ============================================================
+   Header
+   ============================================================ */
 header {
   position: sticky;
   top: 0;
-  width: 100%;              /* immer gesamte Bildschirmbreite */
-  box-sizing: border-box;   /* Padding zählt zur Breite */
+  width: 100%;
+  box-sizing: border-box;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: darkolivegreen;
+  background-color: var(--accent);
   color: white;
   padding: 10px 15px;
   z-index: 1000;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
-
 
 header h1 {
   margin: 0;
@@ -28,7 +62,6 @@ header h1 {
   text-align: left;
 }
 
-/* Header-Icons */
 .header-icons {
   display: flex;
   gap: 10px;
@@ -36,14 +69,15 @@ header h1 {
 }
 
 .header-icons button {
+  position: relative;
   background: none;
   border: none;
   cursor: pointer;
-  padding: 5px;
+  padding: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   transition: background-color 0.2s ease, transform 0.1s ease;
 }
 
@@ -57,66 +91,143 @@ header h1 {
 .header-icons button:hover,
 .header-icons button:active {
   background-color: rgba(255, 255, 255, 0.15);
-  transform: scale(1.1);
+  transform: scale(1.08);
 }
 
-/* Close-Buttons in den Overlays */
-.close {
-  background: none;
-  border: none;
+/* Punkt am Filter-Icon, wenn Filter aktiv sind */
+.header-icons button.active::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--warning);
+  border: 3px solid var(--accent);
+}
+
+/* ============================================================
+   Eingaben (gemeinsamer Stil für alle Textfelder/Dropdowns)
+   ============================================================ */
+.text-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 1.4rem;
+  color: var(--text);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.text-input:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-ring);
+}
+
+select.text-input {
   cursor: pointer;
-  padding: 5px;
+}
+
+/* Benutzername + BGG-Logo */
+.bggInput {
+  position: relative;
   display: flex;
+  justify-content: flex-end;
   align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  transition: background-color 0.2s ease, transform 0.1s ease;
-}
-
-.close svg {
-  width: 28px;
-  height: 28px;
-  stroke-width: 2.2;
-  color: #333;
-}
-
-.close:hover,
-.close:active {
-  background-color: rgba(0, 0, 0, 0.1);
-  transform: scale(1.1);
-}
-
-.close {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.8rem;
-  color: #333;
-  cursor: pointer;
-}
-
-.close:hover {
-  color: #0077cc;
+  height: 70px;
+  padding: 0 15px;
 }
 
 .input-box {
-  text-align: center;
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+  width: min(420px, 45%);
 }
 
-.input-box label {
-  margin-right: 6px;
+.input-box .text-input {
+  text-align: center;
+  background: var(--surface);
 }
 
-input, button {
-  padding: 10px;
-  font-size: 20px;
+/* ============================================================
+   Suche
+   ============================================================ */
+.search-bar {
+  padding: 4px 15px 8px;
 }
 
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 6px 10px 6px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-ring);
+}
+
+.search-icon svg {
+  display: block;
+  width: 28px;
+  height: 28px;
+  color: var(--text-muted);
+}
+
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 8px 0;
+  font-size: 1.6rem;
+  color: var(--text);
+}
+
+/* Browser-eigenes "x" ausblenden, wir haben einen eigenen Button */
+.search-box input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-muted);
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  background: var(--accent-soft);
+}
+
+.search-clear svg {
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted);
+}
+
+/* ============================================================
+   Status / Zusammenfassung
+   ============================================================ */
 #status {
   text-align: center;
   margin: 10px;
@@ -131,21 +242,12 @@ input, button {
 #summary {
   text-align: center;
   margin: 10px;
-  color: #555;
+  color: var(--text-muted);
 }
 
-.badge {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: #f0ad4e;
-  color: #fff;
-  font-size: 1.2rem;
-  font-weight: normal;
-  vertical-align: middle;
-}
-
+/* ============================================================
+   Spieleliste
+   ============================================================ */
 .game-list {
   width: 100%;
   margin: auto;
@@ -160,15 +262,15 @@ input, button {
 }
 
 .game {
-  background: white;
+  background: var(--surface);
   margin: 8px 0;
   padding: 10px;
-  border-radius: 6px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-card);
   display: flex;
-  align-items: center;   /* Thumbnail mittig */
-  font-size: 2rem;   /* Standardgröße im .game-Block */
-  line-height: 1.3;    /* für bessere Lesbarkeit */
+  align-items: center;
+  font-size: 2rem;
+  line-height: 1.3;
 }
 
 .game img {
@@ -181,7 +283,7 @@ input, button {
 .game-details {
   flex: 1;
   display: flex;
-  flex-direction: column;  /* Inhalte untereinander */
+  flex-direction: column;
 }
 
 .game-title {
@@ -189,207 +291,277 @@ input, button {
   margin-bottom: 8px;
 }
 
-.game-expansions {
-  margin-bottom: 8px;
-}
-
-.game-copies {
-  margin-bottom: 8px;
-}
-
+.game-expansions,
+.game-copies,
 .game-promos {
   margin-bottom: 8px;
 }
 
 .promo-list {
-  margin-bottom: 8px;
+  margin: 8px 0;
+  padding-left: 10px;
 }
 
 .toggle-promo {
-  background: #0077cc;
+  background: var(--accent);
   color: #fff;
   border: none;
-  padding: 6px 10px;
-  border-radius: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-s);
   cursor: pointer;
   font-size: 1.5rem;
   transition: background 0.2s ease;
 }
 
 .toggle-promo:hover {
-  background: #005fa3;
+  background: var(--accent-dark);
 }
 
-.promo-list {
-  margin-top: 8px;
-  padding-left: 10px;
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--warning);
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: normal;
+  vertical-align: middle;
 }
 
-.hidden {
-  display: none;
-}
-
-/* Overlay Grundstruktur */
+/* ============================================================
+   Pop-ups (Filter + Sortieren nutzen denselben Aufbau)
+   ============================================================ */
 .overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0,0,0,0.5); /* halbtransparent */
+  inset: 0;
+  background-color: rgba(20, 24, 16, 0.55);
+  backdrop-filter: blur(3px);
   display: flex;
   justify-content: center;
   align-items: center;
+  padding: 20px;
+  box-sizing: border-box;
   z-index: 2000;
-}
-
-.overlay.hidden {
-  display: none;
+  animation: fade-in 0.15s ease-out;
 }
 
 .overlay-content {
-  background: #fff;
-  padding: 1.5rem;
-  border-radius: 12px;
-  width: 90%;
-  max-width: 600px;
-  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-  position: relative;
-}
-
-.overlay-content h2 {
-  margin-top: 0;
-  font-size: 2rem;
-  font-weight: bold;
-  color: #0077cc;
-}
-
-/* Option-Buttons */
-.option-list button {
-  display: block;
+  background: var(--surface);
+  border-radius: var(--radius-l);
   width: 100%;
-  padding: 12px;
-  margin: 8px 0;
-  font-size: 1.5rem;
-  font-weight: bold;
-  border: none;
-  border-radius: 8px;
-  background-color: #0077cc;
-  color: #fff;
-  cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.1s ease;
-}
-
-.option-list button:hover,
-.option-list button:active {
-  background-color: #005fa3;
-  transform: scale(1.05);
-}
-
-
-.filter-option-list {
+  max-width: 640px;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 0;
+  box-shadow: var(--shadow-dialog);
+  overflow: hidden;
+  animation: pop-in 0.18s ease-out;
 }
 
-/* Einzelne Filterzeile */
-.filter-input {
-  display: grid;
-  grid-template-columns: 1fr 1.2fr; /* links Label, rechts Input */
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-}
-
-/* Labels */
-.filter-input label {
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #333;
-}
-
-/* Inputs */
-.filter-input input,
-.filter-input select {
-  width: 93%;
-  padding: 8px 10px;
-  font-size: 1.2rem;
-  border-radius: 8px;
-  border: 1px solid #ddd;
-  background: #f9f9f9;
-  transition: all 0.2s ease;
-}
-
-/* Hover & Fokus */
-.filter-input input:focus,
-.filter-input select:focus {
-  border-color: #0077cc;
-  background: #ffffff;
-  box-shadow: 0 0 6px rgba(0,119,204,0.3);
-  outline: none;
-}
-
-/* Dropdown schöner */
-.filter-input select {
-  cursor: pointer;
-}
-
-/* Mobile Anpassung */
-@media (max-width: 480px) {
-  .filter-input {
-    grid-template-columns: 1fr; /* untereinander */
-  }
-
-  .filter-input label {
-    margin-bottom: 4px;
-  }
-}
-
-/* Container für die Radio-Gruppe */
-.radio-group {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-}
-
-/* Einzelne Option */
-.radio-option {
+.overlay-header {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: #ffffff;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid #ddd;
-  cursor: pointer;
-  font-size: 1.1rem;
-  transition: all 0.15s ease;
+  justify-content: space-between;
+  padding: 18px 18px 12px 26px;
+  border-bottom: 1px solid var(--border);
 }
 
-/* Hover-Effekt */
-.radio-option:hover {
-  border-color: #0077cc;
-  background: #f0f8ff;
+.overlay-header h2 {
+  margin: 0;
+  font-size: 2rem;
+  color: var(--accent-dark);
 }
 
-/* Radio-Button Styling */
-.radio-option input[type="radio"] {
-  accent-color: #0077cc;
-  width: 16px;
-  height: 16px;
+.overlay-body {
+  padding: 22px 26px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
 }
 
-.bggInput {
-  position: relative;
+.overlay-footer {
   display: flex;
   justify-content: flex-end;
+  gap: 12px;
+  padding: 14px 26px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+/* Schließen-Button */
+.close {
+  display: flex;
   align-items: center;
-  height: 60px;
+  justify-content: center;
+  padding: 8px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.close:hover {
+  background: var(--accent-soft);
+}
+
+.close svg {
+  width: 30px;
+  height: 30px;
+  color: var(--text-muted);
+}
+
+/* Ein Feld = Überschrift + Eingabe(n) */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field-label {
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.range-inputs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.range-sep {
+  font-size: 1.4rem;
+  color: var(--text-muted);
+}
+
+/* ---------- Auswahl-Optionen (Radio als Chip / Listenzeile) ---------- */
+.option-group {
+  display: flex;
+  gap: 8px;
+}
+
+.option {
+  position: relative;
+  cursor: pointer;
+}
+
+/* Echtes Radio unsichtbar, aber per Tastatur bedienbar */
+.option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.option-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 16px;
+  font-size: 1.4rem;
+  color: var(--text);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.option:hover .option-body {
+  border-color: var(--accent);
+}
+
+.option input:checked + .option-body {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+
+.option input:focus-visible + .option-body {
+  box-shadow: 0 0 0 4px var(--accent-ring);
+}
+
+/* Variante 1: nebeneinander, gleich breit (Spielerzahl-Modus) */
+.segmented .option {
+  flex: 1;
+}
+
+/* Variante 2: untereinander mit Haken (Sortierung) */
+.option-list {
+  flex-direction: column;
+}
+
+.option-list .option-body {
+  justify-content: space-between;
+  padding: 14px 18px;
+}
+
+.option-check {
+  display: flex;
+  visibility: hidden;
+}
+
+.option-check svg {
+  width: 26px;
+  height: 26px;
+  color: var(--accent);
+}
+
+.option input:checked + .option-body .option-check {
+  visibility: visible;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  padding: 10px 22px;
+  font-size: 1.4rem;
+  font-weight: 600;
+  border-radius: var(--radius-m);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--accent-dark);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-secondary:hover {
+  border-color: var(--accent);
+}
+
+/* ============================================================
+   Animationen
+   ============================================================ */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .overlay-content {
+    animation: none;
+  }
 }
