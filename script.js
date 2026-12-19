@@ -621,7 +621,6 @@ window.addEventListener("load", () => {
   usernameInput.value = urlUser || localStorage.getItem("bgc_username") || CONFIG.defaultUsername || "";
 
   // Browser stellen Formularwerte beim Neuladen teils wieder her -> Zustand daran angleichen
-  v_sort = document.querySelector('input[name="sort"]:checked')?.value || v_sort;
   document.getElementById("searchClear").classList.toggle("hidden", !document.getElementById("search").value);
 
   if (usernameInput.value.trim()) loadCollection();
@@ -680,11 +679,12 @@ document.getElementById("filterReset").addEventListener("click", resetFilters);
 // Sort Overlay: Auswahl gilt sofort, Pop-up schließt kurz danach
 document.getElementById("sortToggle").addEventListener("click", () => openOverlay("sortOverlay"));
 document.getElementById("sortClose").addEventListener("click", () => closeOverlay("sortOverlay"));
-document.querySelectorAll('input[name="sort"]').forEach(radio => {
-  radio.addEventListener("change", () => {
-    v_sort = radio.value;
+document.querySelectorAll(".sort-button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    v_sort = btn.dataset.sort;
+    document.querySelectorAll(".sort-button").forEach(b => b.classList.toggle("active", b === btn));
     renderList();
-    setTimeout(() => closeOverlay("sortOverlay"), 150);
+    closeOverlay("sortOverlay");
   });
 });
 

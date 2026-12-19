@@ -1,8 +1,9 @@
-// Strategie: "Stale-While-Revalidate" für die eigenen Dateien.
-// -> Die App startet sofort aus dem Cache und lädt im Hintergrund die aktuelle Version nach.
-//    Änderungen sind damit spätestens beim zweiten Öffnen sichtbar, auch ohne CACHE_NAME zu erhöhen.
+// Strategie für die eigenen Dateien: "Network first"
+// -> Online kommt immer die aktuelle Version vom Server (index.html, CSS und JS passen damit sicher zusammen),
+//    offline springt der Cache ein.
+// -> Lucide (externe, versionierte Datei) kommt aus dem Cache, da sie sich nie ändert.
 // -> API-Anfragen (BGG / Proxy) laufen immer direkt ins Netz; die Sammlung cacht die App selbst im localStorage.
-const CACHE_NAME = "bgcCache_V0.3.0";
+const CACHE_NAME = "bgcCache_V0.4.0";
 const LUCIDE_URL = "https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js";
 const ASSETS = [
   "./",
@@ -19,7 +20,8 @@ const ASSETS = [
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async cache => {
-      await cache.addAll(ASSETS);
+      // cache: "reload" = am HTTP-Cache des Browsers vorbei, sonst können alte Dateien im neuen Cache landen
+      await cache.addAll(ASSETS.map(url => new Request(url, { cache: "reload" })));
       // Externe Bibliothek: Fehler hier sollen die Installation nicht verhindern
       await cache.add(LUCIDE_URL).catch(err => console.warn("Lucide nicht gecacht:", err));
     })
@@ -41,24 +43,27 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  const isOwnFile = url.origin === self.location.origin;
-  if (!isOwnFile && request.url !== LUCIDE_URL) return; // alles andere normal übers Netz
 
+  // Lucide: Cache zuerst
+  if (request.url === LUCIDE_URL) {
+    event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
+    return;
+  }
+
+  // Alles von fremden Servern (BGG, Proxy, Bilder) normal übers Netz
+  if (url.origin !== self.location.origin) return;
+
+  // Eigene Dateien: Netz zuerst (am HTTP-Cache vorbei), bei Erfolg Cache aktualisieren, offline aus dem Cache
   event.respondWith(
     caches.open(CACHE_NAME).then(async cache => {
-      const cached = await cache.match(request, { ignoreSearch: isOwnFile });
-      const network = fetch(request)
-        .then(response => {
-          if (response.ok) cache.put(request, response.clone());
-          return response;
-        })
-        .catch(() => cached || Response.error());
-
-      if (cached) {
-        event.waitUntil(network);
-        return cached;
+      try {
+        const response = await fetch(request, { cache: "no-cache" });
+        if (response.ok) cache.put(request, response.clone());
+        return response;
+      } catch {
+        const cached = await cache.match(request, { ignoreSearch: true });
+        return cached || Response.error();
       }
-      return network;
     })
   );
 });

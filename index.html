@@ -36,7 +36,11 @@
         <div class="field">
           <label class="field-label" for="playerFilter">Spielerzahl</label>
           <input id="playerFilter" class="text-input" type="number" min="1" inputmode="numeric" placeholder="beliebig" oninput="renderList()">
-          <div class="option-group segmented" role="radiogroup" aria-label="Spielerzahl-Modus">
+        </div>
+
+        <div class="field">
+          <span class="field-label">Modus</span>
+          <div class="segmented" role="radiogroup" aria-label="Spielerzahl-Modus">
             <label class="option">
               <input type="radio" name="playerMode" value="möglich" checked onchange="renderList()">
               <span class="option-body">Möglich</span>
@@ -53,7 +57,7 @@
         </div>
 
         <div class="field">
-          <span class="field-label">Spieldauer (Minuten)</span>
+          <span class="field-label">Dauer (Min.)</span>
           <div class="range-inputs">
             <input id="timeMinFilter" class="text-input" type="number" min="1" inputmode="numeric" placeholder="von" aria-label="Spieldauer von" oninput="renderList()">
             <span class="range-sep">–</span>
@@ -93,19 +97,10 @@
       </div>
 
       <div class="overlay-body">
-        <div class="option-group option-list" role="radiogroup" aria-label="Sortierung">
-          <label class="option">
-            <input type="radio" name="sort" value="bggrating" checked>
-            <span class="option-body">BGG Bewertung <span class="option-check"><i data-lucide="check"></i></span></span>
-          </label>
-          <label class="option">
-            <input type="radio" name="sort" value="rating">
-            <span class="option-body">Eigene Bewertung <span class="option-check"><i data-lucide="check"></i></span></span>
-          </label>
-          <label class="option">
-            <input type="radio" name="sort" value="name">
-            <span class="option-body">Alphabetisch <span class="option-check"><i data-lucide="check"></i></span></span>
-          </label>
+        <div class="sort-list">
+          <button class="sort-button active" data-sort="bggrating">BGG Bewertung</button>
+          <button class="sort-button" data-sort="rating">Eigene Bewertung</button>
+          <button class="sort-button" data-sort="name">Alphabetisch</button>
         </div>
       </div>
     </div>
