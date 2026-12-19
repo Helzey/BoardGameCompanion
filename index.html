@@ -12,6 +12,9 @@
   <header>
     <h1>Board Game Companion</h1>
     <div class="header-icons">
+      <button id="refreshToggle" title="Sammlung neu von BGG laden">
+        <i data-lucide="refresh-cw"></i>
+      </button>
       <button id="filterToggle" title="Filter">
         <i data-lucide="filter"></i>
       </button>
@@ -94,7 +97,7 @@
 
   <div class="bggInput">
     <div class="input-box">
-      <input id="username" type="text" value="kikerlini" placeholder="BGG Benutzername eingeben">
+      <input id="username" type="text" placeholder="BGG Benutzername eingeben" autocomplete="username">
     </div>
     <a href="https://boardgamegeek.com/" target="_blank" rel="noopener noreferrer" class="right">
       <img src="icons/powered_by_BGG_01_SM.png" alt="Powered by BGG" width="180" style="border-radius: 8px;">
@@ -102,13 +105,16 @@
   </div>
 
   <div id="status"></div>
+  <div id="summary"></div>
   <div id="games" class="game-list"></div>
 
+  <script src="config.js"></script>
   <script src="script.js"></script>
 
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Feste Version statt @latest: keine ungeprüften Updates, offline cachebar (URL auch in serviceWorker.js anpassen) -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script>
-    lucide.createIcons();
+    if (window.lucide) lucide.createIcons();
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./serviceWorker.js")

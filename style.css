@@ -123,6 +123,29 @@ input, button {
   font-style: italic;
 }
 
+#status:empty,
+#summary:empty {
+  display: none;
+}
+
+#summary {
+  text-align: center;
+  margin: 10px;
+  color: #555;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f0ad4e;
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: normal;
+  vertical-align: middle;
+}
+
 .game-list {
   width: 100%;
   margin: auto;

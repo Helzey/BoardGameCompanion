@@ -1,0 +1,49 @@
+# Veröffentlicht die App bei jedem Push auf "main" automatisch auf GitHub Pages.
+# Voraussetzung (einmalig): Repo -> Settings -> Pages -> Source: "GitHub Actions"
+#
+# Was der Workflow macht:
+# - Nur die Dateien der Webseite werden veröffentlicht (nicht der Ordner worker/ usw.)
+# - CACHE_NAME im Service Worker wird automatisch auf den Commit gesetzt,
+#   damit installierte Apps die neue Version zuverlässig laden.
+
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # erlaubt manuelles Starten unter "Actions"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Seite zusammenstellen
+        run: |
+          mkdir _site
+          cp -r index.html style.css config.js script.js serviceWorker.js manifest.json icons _site/
+          sed -i "s/^const CACHE_NAME = .*/const CACHE_NAME = \"bgcCache_${GITHUB_SHA::7}\";/" _site/serviceWorker.js
+          grep "CACHE_NAME =" _site/serviceWorker.js
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4

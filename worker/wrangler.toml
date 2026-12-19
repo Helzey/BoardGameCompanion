@@ -1,0 +1,12 @@
+name = "bgg-proxy"
+main = "bgg-proxy.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Webseiten, die den Proxy nutzen dürfen (kommagetrennt, ohne "/" am Ende).
+# Der zweite Eintrag ist für lokales Testen mit VS Code "Live Server".
+ALLOWED_ORIGINS = "https://helzey.github.io,http://127.0.0.1:5500"
+
+# Der BGG-Token wird NICHT hier eingetragen, sondern als Secret gesetzt:
+#   npx wrangler secret put BGG_TOKEN
+# oder im Cloudflare-Dashboard: Worker -> Settings -> Variables and Secrets -> "Secret" hinzufügen
