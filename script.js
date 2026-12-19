@@ -4,10 +4,13 @@
 
 let v_resData = [];        // Zusammengeführte Spiele (nur Grundspiele bzw. Erweiterungen ohne Grundspiel)
 let v_collection = [];     // Sammlung des aktuellen Benutzers (roh, aus /collection)
-let v_sort = "bggrating";  // Sortierung, initial nach BGG-Bewertung
+let v_sort = "name";       // Sortierung, initial alphabetisch
 let v_savedAt = null;      // Zeitpunkt der angezeigten Sammlung
 let v_currentUser = null;  // aktuell geladener Benutzer
 let v_loadId = 0;          // Zähler, um Antworten veralteter Ladevorgänge zu verwerfen
+let v_ratings = null;      // Ratings eines anderen Benutzers: { user, map: { id: rating } } oder null = eigene
+let v_ratingUser = "";     // aktuell geladener Ratings-Benutzer (klein geschrieben, "" = wie Sammlung)
+let v_ratingLoadId = 0;    // wie v_loadId, für die Ratings
 
 const THING_BATCH_SIZE = 20;       // BGG erlaubt max. 20 IDs pro /thing-Anfrage
 const BATCH_PAUSE_MS = 500;        // kleine Pause zwischen Anfragen, um BGG zu schonen
@@ -86,6 +89,16 @@ function waitingText(status) {
 async function fetchCollection(username) {
   const xml = await fetchBggXml("collection", { username, own: 1, stats: 1 }, status => setStatus(waitingText(status)));
   return parseCollection(xml);
+}
+
+// Alle bewerteten Spiele eines Benutzers (egal ob in Besitz) -> { id: rating }
+async function fetchRatings(username) {
+  const xml = await fetchBggXml("collection", { username, rated: 1, stats: 1 }, status => setStatus(waitingText(status)));
+  const map = {};
+  for (const entry of parseCollection(xml)) {
+    if (entry.rating > 0) map[entry.id] = entry.rating;
+  }
+  return map;
 }
 
 // Detaildaten (Spielerempfehlungen, Grundspiel-Verknüpfung) für max. 20 IDs
@@ -290,6 +303,11 @@ function writeCollectionCache(username, collection, savedAt) {
   writeJson(collectionCacheKey(username), { version: CACHE_VERSION, savedAt, collection });
 }
 
+// Ratings anderer Benutzer: "bgc_ratings_<name>" = { savedAt, ratings: { id: rating } }
+function ratingsCacheKey(username) {
+  return "bgc_ratings_" + username.toLowerCase();
+}
+
 // Detail-Cache einmal beim Start laden: { id: { type, baseGameIds, bestWith, recWith, fetchedAt } }
 const v_thingCache = (() => {
   const data = readJson(THING_CACHE_KEY);
@@ -340,8 +358,52 @@ function setStatus(text) {
 }
 
 function refreshView() {
-  v_resData = buildGameList(v_collection, v_thingCache);
+  // Ist ein anderer Ratings-Benutzer gesetzt, ersetzen dessen Ratings die der Sammlung (fehlt eins -> keins)
+  const collection = v_ratings
+    ? v_collection.map(entry => ({ ...entry, rating: v_ratings.map[entry.id] ?? 0 }))
+    : v_collection;
+  v_resData = buildGameList(collection, v_thingCache);
   renderList();
+}
+
+// Ratings eines anderen Benutzers laden (leer oder gleicher Name wie die Sammlung = eigene Ratings)
+async function loadRatings({ force = false } = {}) {
+  const name = document.getElementById("ratingUser").value.trim();
+  const collectionUser = document.getElementById("username").value.trim().toLowerCase();
+  const key = name.toLowerCase() === collectionUser ? "" : name.toLowerCase();
+  localStorage.setItem("bgc_rating_user", name);
+
+  if (!force && key === v_ratingUser) return;
+  v_ratingUser = key;
+  const loadId = ++v_ratingLoadId;
+
+  if (!key) {
+    v_ratings = null;
+    refreshView();
+    return;
+  }
+
+  // Gespeicherte Ratings sofort verwenden
+  const cached = readJson(ratingsCacheKey(key));
+  v_ratings = { user: name, map: cached?.ratings ?? {} };
+  refreshView();
+  const ageHours = cached ? (Date.now() - cached.savedAt) / 3600000 : Infinity;
+  if (!force && ageHours < CONFIG.cacheMaxAgeHours) return;
+
+  try {
+    setStatus(`Lade Ratings von ${name}...`);
+    const map = await fetchRatings(name);
+    if (loadId !== v_ratingLoadId) return;
+    writeJson(ratingsCacheKey(key), { savedAt: Date.now(), ratings: map });
+    v_ratings = { user: name, map };
+    refreshView();
+    setStatus(Object.keys(map).length ? "" : `${name} hat keine Spiele bewertet.`);
+  } catch (err) {
+    if (loadId !== v_ratingLoadId) return;
+    console.error(err);
+    setStatus(`Fehler beim Laden der Ratings von ${name}: ${err.message}`);
+    if (!cached) v_ratingUser = null; // erneuten Versuch per Enter erlauben
+  }
 }
 
 // Lädt fehlende/abgelaufene Spieldetails in 20er-Paketen; nach jedem Paket wird gespeichert und neu angezeigt
@@ -579,6 +641,7 @@ function renderList() {
   // Zusammenfassung
   const categoryLabel = document.getElementById("rankCategory").selectedOptions[0]?.textContent || rankCategory;
   const parts = [`Gefundene Spiele: ${filtered.length}`, `Kategorie: ${categoryLabel}`];
+  if (v_ratings) parts.push(`Ratings von: ${v_ratings.user}`);
   if (searchText) parts.push(`Suche: „${searchText}“`);
   if (!isNaN(playerFilter)) parts.push(`Spieler: ${playerFilter}`);
   if (v_savedAt) parts.push(`Stand: ${new Date(v_savedAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}`);
@@ -623,13 +686,26 @@ window.addEventListener("load", () => {
   // Browser stellen Formularwerte beim Neuladen teils wieder her -> Zustand daran angleichen
   document.getElementById("searchClear").classList.toggle("hidden", !document.getElementById("search").value);
 
-  if (usernameInput.value.trim()) loadCollection();
+  // Ratings-Benutzer: ?ratings=... > zuletzt verwendet > leer (= wie Sammlung)
+  const ratingInput = document.getElementById("ratingUser");
+  const urlRatings = new URLSearchParams(location.search).get("ratings");
+  ratingInput.value = urlRatings ?? localStorage.getItem("bgc_rating_user") ?? "";
 
-  // Enter oder Feld verlassen -> laden (nur wenn sich der Name geändert hat)
+  if (usernameInput.value.trim()) loadCollection();
+  loadRatings();
+
+  // Enter oder Feld verlassen -> laden (nur wenn sich der Name geändert hat).
+  // Beim Sammlungs-Benutzer auch die Ratings prüfen (gleicher Name = eigene Ratings).
+  const onUserChange = () => { loadCollection(); loadRatings(); };
   usernameInput.addEventListener("keydown", e => {
-    if (e.key === "Enter") loadCollection();
+    if (e.key === "Enter") onUserChange();
   });
-  usernameInput.addEventListener("change", () => loadCollection());
+  usernameInput.addEventListener("change", onUserChange);
+
+  ratingInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") loadRatings();
+  });
+  ratingInput.addEventListener("change", () => loadRatings());
 });
 
 // Promos ein-/ausklappen (ein Listener für alle Buttons)
@@ -643,7 +719,17 @@ document.getElementById("games").addEventListener("click", event => {
 });
 
 // Daten neu von BGG laden
-document.getElementById("refreshToggle").addEventListener("click", () => loadCollection({ force: true }));
+document.getElementById("refreshToggle").addEventListener("click", () => {
+  loadCollection({ force: true });
+  loadRatings({ force: true });
+});
+
+// Höhe des Headers als CSS-Variable bereitstellen, damit die Suchleiste direkt darunter "klebt"
+const headerEl = document.querySelector("header");
+const updateHeaderHeight = () =>
+  document.documentElement.style.setProperty("--header-height", `${headerEl.offsetHeight}px`);
+updateHeaderHeight();
+new ResizeObserver(updateHeaderHeight).observe(headerEl);
 
 // Suche: live filtern, "x" zum Leeren
 const searchInput = document.getElementById("search");

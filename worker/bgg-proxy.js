@@ -8,7 +8,7 @@ const BGG_BASE = "https://boardgamegeek.com/xmlapi2/";
 const CACHE_SECONDS = 3600;
 
 const ALLOWED_PARAMS = {
-  collection: ["username", "own", "stats", "subtype", "excludesubtype", "brief"],
+  collection: ["username", "own", "rated", "stats", "subtype", "excludesubtype", "brief"],
   thing: ["id", "type", "stats"]
 };
 

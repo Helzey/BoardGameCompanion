@@ -98,9 +98,9 @@
 
       <div class="overlay-body">
         <div class="sort-list">
-          <button class="sort-button active" data-sort="bggrating">BGG Bewertung</button>
+          <button class="sort-button active" data-sort="name">Alphabetisch</button>
+          <button class="sort-button" data-sort="bggrating">BGG Bewertung</button>
           <button class="sort-button" data-sort="rating">Eigene Bewertung</button>
-          <button class="sort-button" data-sort="name">Alphabetisch</button>
         </div>
       </div>
     </div>
@@ -108,7 +108,14 @@
 
   <div class="bggInput">
     <div class="input-box">
-      <input id="username" class="text-input" type="text" placeholder="BGG Benutzername eingeben" autocomplete="username">
+      <div class="user-field">
+        <label for="username">Sammlung von</label>
+        <input id="username" class="text-input" type="text" placeholder="BGG-Benutzername" autocomplete="username">
+      </div>
+      <div class="user-field">
+        <label for="ratingUser">Ratings von</label>
+        <input id="ratingUser" class="text-input" type="text" placeholder="wie Sammlung" autocomplete="off">
+      </div>
     </div>
     <a href="https://boardgamegeek.com/" target="_blank" rel="noopener noreferrer" class="right">
       <img src="icons/powered_by_BGG_01_SM.png" alt="Powered by BGG" width="180" style="border-radius: 8px;">

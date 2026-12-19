@@ -139,15 +139,32 @@ select.text-input {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  height: 70px;
+  height: 100px;
   padding: 0 15px;
 }
 
+/* Zwei Felder nebeneinander: Sammlung + Ratings */
 .input-box {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  width: min(420px, 45%);
+  width: min(700px, 62%);
+  display: flex;
+  gap: 16px;
+}
+
+.user-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.user-field label {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: center;
 }
 
 .input-box .text-input {
@@ -158,17 +175,23 @@ select.text-input {
 /* ============================================================
    Suche
    ============================================================ */
+/* Bleibt beim Scrollen direkt unter dem Header stehen.
+   --header-height wird per JS auf die echte Höhe des Headers gesetzt (script.js) */
 .search-bar {
-  padding: 4px 15px 8px;
+  position: sticky;
+  top: var(--header-height, 0px);
+  z-index: 900;
+  padding: 8px 15px 12px;
+  background: var(--bg);
 }
 
 .search-box {
   display: flex;
   align-items: center;
-  gap: 10px;
-  max-width: 900px;
+  gap: 16px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 6px 10px 6px 18px;
+  padding: 12px 14px 12px 28px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -183,8 +206,8 @@ select.text-input {
 
 .search-icon svg {
   display: block;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   color: var(--text-muted);
 }
 
@@ -194,8 +217,8 @@ select.text-input {
   border: none;
   outline: none;
   background: transparent;
-  padding: 8px 0;
-  font-size: 1.6rem;
+  padding: 10px 0;
+  font-size: 2.4rem;
   color: var(--text);
 }
 
@@ -208,7 +231,7 @@ select.text-input {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  padding: 10px;
   border: none;
   border-radius: 50%;
   background: var(--surface-muted);
@@ -220,8 +243,8 @@ select.text-input {
 }
 
 .search-clear svg {
-  width: 22px;
-  height: 22px;
+  width: 36px;
+  height: 36px;
   color: var(--text-muted);
 }
 
@@ -341,7 +364,7 @@ select.text-input {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 20px;
+  padding: 24px;
   box-sizing: border-box;
   z-index: 2000;
   animation: fade-in 0.15s ease-out;
@@ -349,9 +372,9 @@ select.text-input {
 
 .overlay-content {
   background: var(--surface);
-  border-radius: 20px;
+  border-radius: 28px;
   width: 100%;
-  max-width: 600px;
+  max-width: 860px;
   max-height: 100%;
   display: flex;
   flex-direction: column;
@@ -364,28 +387,28 @@ select.text-input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 22px 20px 6px 28px;
+  padding: 30px 28px 10px 40px;
 }
 
 .overlay-header h2 {
   margin: 0;
-  font-size: 2.2rem;
+  font-size: 3rem;
   font-weight: 700;
   color: var(--accent-dark);
 }
 
 .overlay-body {
-  padding: 16px 28px 28px;
+  padding: 20px 40px 40px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .overlay-footer {
   display: flex;
-  gap: 12px;
-  padding: 0 28px 28px;
+  gap: 16px;
+  padding: 0 40px 40px;
 }
 
 .overlay-footer .btn {
@@ -397,7 +420,7 @@ select.text-input {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
+  padding: 14px;
   border: none;
   border-radius: 50%;
   background: var(--surface-muted);
@@ -410,51 +433,54 @@ select.text-input {
 }
 
 .close svg {
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   color: var(--text-muted);
 }
 
 /* ---------- Filterzeile: Beschriftung links, Eingabe rechts ---------- */
 .field {
   display: grid;
-  grid-template-columns: 1fr 1.6fr;
+  grid-template-columns: 1fr 2fr;
   align-items: center;
-  gap: 16px;
-  padding: 12px 16px;
+  gap: 20px;
+  padding: 18px 22px;
   background: var(--surface-muted);
-  border-radius: 14px;
+  border-radius: 20px;
 }
 
 .field-label {
-  font-size: 1.35rem;
+  font-size: 1.9rem;
   font-weight: 600;
   color: var(--text);
 }
 
 .field .text-input {
+  padding: 14px 18px;
+  font-size: 1.9rem;
+  border-radius: 14px;
   background: var(--surface);
 }
 
 .range-inputs {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
 }
 
 .range-sep {
-  font-size: 1.4rem;
+  font-size: 1.9rem;
   color: var(--text-muted);
 }
 
 /* ---------- Umschalter "Möglich / Empfohlen / Am besten" ---------- */
 .segmented {
   display: flex;
-  gap: 4px;
-  padding: 4px;
+  gap: 6px;
+  padding: 6px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-m);
+  border-radius: 16px;
 }
 
 .option {
@@ -472,12 +498,12 @@ select.text-input {
 
 .option-body {
   display: block;
-  padding: 9px 6px;
+  padding: 14px 6px;
   text-align: center;
-  font-size: 1.2rem;
+  font-size: 1.6rem;
   font-weight: 600;
   color: var(--text-muted);
-  border-radius: var(--radius-s);
+  border-radius: 12px;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
@@ -498,18 +524,18 @@ select.text-input {
 .sort-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
 }
 
 .sort-button {
   width: 100%;
-  padding: 16px;
-  font-size: 1.5rem;
+  padding: 24px;
+  font-size: 2.2rem;
   font-weight: 700;
   color: var(--accent-dark);
   background: var(--accent-soft);
   border: none;
-  border-radius: 14px;
+  border-radius: 20px;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
@@ -529,10 +555,10 @@ select.text-input {
 
 /* ---------- Buttons in der Fußleiste ---------- */
 .btn {
-  padding: 14px 22px;
-  font-size: 1.4rem;
+  padding: 20px 24px;
+  font-size: 2rem;
   font-weight: 700;
-  border-radius: 14px;
+  border-radius: 20px;
   border: none;
   cursor: pointer;
   transition: background-color 0.15s ease, transform 0.1s ease;
